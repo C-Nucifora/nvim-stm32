@@ -66,6 +66,21 @@ describe("nvim-stm32.targets.resolve", function()
     assert.is_nil(t.flash_kb)
   end)
 
+  it("resolves F401 debug IDs by flash density", function()
+    for mcu, id in pairs({
+      STM32F401CBUx = 0x423,
+      STM32F401CCUX = 0x423,
+      STM32F401xD = 0x433,
+      STM32F401RETx = 0x433,
+    }) do
+      local t = targets.resolve(mcu)
+      assert.same({ id }, t.debug_ids, mcu)
+      assert.equals(0xE0042000, t.debug_idcode_address, mcu)
+    end
+    assert.is_nil(targets.resolve("STM32F401xx").debug_ids)
+    assert.is_nil(targets.resolve("STM32F401xF").debug_ids)
+  end)
+
   it("reports no FPU on the cores that have none", function()
     assert.is_nil(targets.resolve("STM32F103C8Tx").fpu)
     assert.is_nil(targets.resolve("STM32G071RBTx").fpu)

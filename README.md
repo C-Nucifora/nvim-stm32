@@ -134,6 +134,12 @@ because st-flash resumes the target after each write. F429 erase boundaries are
 conservative across bank modes; other targets need known erase geometry before
 multi-image programming is allowed.
 
+On STM32F401, the flash-size code in the project part number determines the
+expected device ID. F401xB/C parts report `0x423`. F401xD/E parts report
+`0x433`. If a project targets `STM32F401CCUx` and the probe reports `0x433`
+with 384 KiB of flash, check the chip marking and the MCU shown by `:STM32Info`.
+If the board is an xD part, select that part in the project and rebuild.
+
 ELF inspection runs asynchronously before the target connection and can be
 cancelled with the operation. Direct API callers must create a newly confirmed
 plan immediately before every erase; each confirmed plan can execute only once.

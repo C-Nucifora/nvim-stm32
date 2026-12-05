@@ -167,6 +167,17 @@ M.ram_kb = {
 --- instead of treating it as an exact chip name.
 ---@type table<string, table>
 M.observed_devices = {
+  STM32F401 = {
+    device = "STM32F401",
+    -- RM0368: xB/C and xD/E have distinct DBGMCU device IDs.
+    debug_ids_by_flash = {
+      B = { 0x423 },
+      C = { 0x423 },
+      D = { 0x433 },
+      E = { 0x433 },
+    },
+    debug_idcode_address = 0xE0042000,
+  },
   STM32F429 = {
     device = "STM32F429",
     debug_ids = { 0x419 },
@@ -243,6 +254,10 @@ function M.resolve(mcu, core)
   local family = M.families[parts.series]
   local architecture = family.cores and family.cores[core] or family
   local observed = M.observed_devices[parts.device] or {}
+  local debug_ids = observed.debug_ids
+  if observed.debug_ids_by_flash then
+    debug_ids = observed.debug_ids_by_flash[parts.flash]
+  end
   local flash_erase = M.flash_erase[parts.device]
   return {
     device = parts.device,
@@ -252,7 +267,7 @@ function M.resolve(mcu, core)
     openocd_cfg = family.openocd_cfg,
     flash_kb = parts.flash and M.flash_sizes[parts.flash] or nil,
     ram_kb = M.ram_kb[parts.device],
-    debug_ids = observed.debug_ids and vim.deepcopy(observed.debug_ids) or nil,
+    debug_ids = debug_ids and vim.deepcopy(debug_ids) or nil,
     debug_idcode_address = observed.debug_idcode_address,
     flash_erase = flash_erase and vim.deepcopy(flash_erase) or nil,
   }

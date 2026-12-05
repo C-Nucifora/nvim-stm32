@@ -347,7 +347,7 @@ describe("nvim-stm32 flash operation plans", function()
 
   it("rejects a target without an expected observed identity", function()
     local app = image(root, "application")
-    app.target.mcu = "STM32F401RETx"
+    app.target.mcu = "STM32F401xx"
     app.target.debug_ids = nil
     app.target.debug_idcode_address = nil
     local source = project(root, { app })
@@ -573,6 +573,47 @@ describe("nvim-stm32 flash operation execution", function()
     assert.same(plan.commands[2].argv, result.error.command)
     assert.matches("0x413", result.error.output, 1, true)
   end)
+
+  for _, board in ipairs({
+    { mcu = "STM32F401CCUX", matches = false },
+    { mcu = "STM32F401RDTx", matches = true },
+  }) do
+    it("checks the OpenOCD ID 0x433 before programming " .. board.mcu, function()
+      local app = image(root, "application")
+      app.target.mcu = board.mcu
+      app.target.signals[1].mcu = board.mcu
+      app.target.debug_ids = nil
+      app.target.debug_idcode_address = nil
+      local source = project(root, { app })
+      local elf = artifact(root, "application", "elf")
+      local opts = {
+        backend = "openocd",
+        openocd_path = executable(root, "openocd"),
+        toolchain_path = root .. "/tools",
+        configuration = "Debug",
+        probe_serial = "ABC123",
+        artifacts = { elf },
+        build_id = "build-1",
+      }
+      executable(root, "arm-none-eabi-objdump")
+      local plan = assert(flash.plan("flash", source, opts))
+      local calls = {}
+      fake_sequence({ { output = "0xe0042000: 10016433\n" } }, calls)
+      local result
+      flash.execute(plan, {}, function(value)
+        result = value
+      end)
+
+      if board.matches then
+        assert.is_true(result.ok, vim.inspect(result))
+        assert.equals(4, #calls)
+      else
+        assert.equals("target-mismatch", result.error.code)
+        assert.equals("identify", result.error.phase)
+        assert.equals(2, #calls)
+      end
+    end)
+  end
 
   it("honors a one-plan target mismatch override", function()
     local source = project(root, { image(root, "application") })
